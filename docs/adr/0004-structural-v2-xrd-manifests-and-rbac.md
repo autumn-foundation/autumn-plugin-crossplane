@@ -26,3 +26,9 @@ Option 2. Matches `autumn-plugin-kubernetes` ADR 0003.
 
 - Good: single source of truth for XR schemas and RBAC; verified against real `kube-apiserver` dry-run and impersonated ServiceAccount checks in `envtest`.
 - Bad: Rust spec types used for XRD generation must avoid enum encodings that produce `oneOf` or `anyOf` schemas unless explicitly flattened.
+
+## Ecosystem seam (proposed)
+
+The `manifest` module exposes a small `CrossplaneResource` trait alongside an opt-in `presets` feature containing four starter `autumn.foundation/v1alpha1` XRDs (`AutumnApp`, `HarvestShardPool`, `AutumnDatabase`, `AutumnStream`).
+
+Sibling Foundation plugins (`autumn-plugin-nats`, `autumn-plugin-clickhouse`, `autumn-plugin-aletheiadb`, `autumn-plugin-cloudflare`, `autumn-plugin-otel`, `autumn-plugin-agent`, `autumn-harvest`, and SaaS connectors) can later implement `CrossplaneResource` behind an opt-in `crossplane` Cargo feature so each plugin owns its own structural v2 XRD and minimal RBAC without coupling `autumn-plugin-crossplane` to downstream plugin crates.

@@ -38,13 +38,14 @@ Autumn apps on Kubernetes increasingly store declarative control-plane state as 
 2. **Verified reconciliation policy (`src/policy.rs` + `verus/policy.rs`).** Pure, formally verified rules for `managementPolicies` gating (`Observe`-only never mutates external systems), standard `Synced` / `Ready` plus custom conditions, `observedGeneration` tracking, and finalizer deletion safety.
 3. **`CrossplaneApi` trait + public `MemoryCrossplaneApi` fake.** Isolate all Kubernetes API calls behind one trait. Provide a deterministic in-memory fake with fault injection, `resourceVersion` conflict checks, status-subresource separation, and finalizer deletion behavior. Verify both fake and real `kube-apiserver` against one shared contract.
 4. **Status & condition patching.** Patch XR `/status` subresources safely without touching `.spec`, tracking `observedGeneration` and preserving unrelated conditions.
-5. **Structural v2 XRD & RBAC manifest generation.** Emit valid `apiextensions.crossplane.io/v2` `CompositeResourceDefinition` YAML (structural OpenAPI v3, `x-kubernetes-validations` CEL rules, bounded `maxLength`/`maxItems`, zero `claimNames`), plus least-privilege `Role` / `ClusterRole` / `RoleBinding` manifests and a byte-for-byte drift check.
-6. **Leader-gated active reconcilers.** Run active reconciliation loops only when the process holds leadership (via `autumn-plugin-kubernetes` `Leadership` or an injected gate), while every replica serves read-only `XrStore<T>` traffic.
-7. **Health, metrics, and Events.** Report XRD establishment and initial list-watch completion on `/actuator/health` (opt-in `/ready`), export bounded Prometheus metrics, and emit redacted Kubernetes Events on reconcile transitions.
-8. **Detached mode for local dev.** Default `required = false`. When no cluster is present, start detached with empty or fixture-seeded stores so local development works with zero cluster setup.
-9. **Later (not in scope for v0.1):** Crossplane v2 Composition Function gRPC server (`fn.proto`), legacy Crossplane v1 Claims (`claimNames`), multi-cluster hub federation, Secret watching, and admission webhook servers.
+5. **Structural v2 XRD & RBAC manifest generation.** Emit valid `apiextensions.crossplane.io/v2` `CompositeResourceDefinition` YAML (structural OpenAPI v3, `x-kubernetes-validations` CEL rules, bounded `maxLength`/`maxItems`, zero `claimNames`), plus least-privilege `Role` / `ClusterRole` / `RoleBinding` manifests and a byte-for-byte drift check. Expose a `CrossplaneResource` trait so any crate can describe its own XR types cleanly.
+6. **Starter XRD catalog (`presets` feature).** Ship four opt-in umbrella XRs under `autumn.foundation/v1alpha1` (`AutumnApp`, `HarvestShardPool`, `AutumnDatabase`, `AutumnStream`) so an Autumn app can declare its core stack and swap bare-metal, AWS, or Cloudflare Compositions without changing application code.
+7. **Leader-gated active reconcilers.** Run active reconciliation loops only when the process holds leadership (via `autumn-plugin-kubernetes` `Leadership` or an injected gate), while every replica serves read-only `XrStore<T>` traffic.
+8. **Health, metrics, and Events.** Report XRD establishment and initial list-watch completion on `/actuator/health` (opt-in `/ready`), export bounded Prometheus metrics, and emit redacted Kubernetes Events on reconcile transitions.
+9. **Detached mode for local dev.** Default `required = false`. When no cluster is present, start detached with empty or fixture-seeded stores so local development works with zero cluster setup.
+10. **Later (not in scope for v0.1):** Crossplane v2 Composition Function gRPC server (`fn.proto`), legacy Crossplane v1 Claims (`claimNames`), multi-cluster hub federation, Secret watching, admission webhook servers, and PRs adding `crossplane` features to sibling `autumn-plugin-*` repositories.
 
-Selected scope for v0.1: items 1 to 8.
+Selected scope for v0.1: items 1 to 9.
 
 ## 5. Reverse brainstorming (how to make it fail)
 
@@ -71,7 +72,7 @@ Selected scope for v0.1: items 1 to 8.
 - **Red (feelings):** Operators want zero-DB declarative services that never silently mutate in `Observe` mode, never drop finalizers early, and never break local dev when no cluster exists.
 - **Black (risks):** `schemars` 1 emits `$schema` and `$defs`/`$ref` by default, which Kubernetes rejects in CRD/XRD OpenAPI v3 schemas. We must inline subschemas and strip unsupported keywords deterministically, then prove acceptance against real `kube-apiserver`. Also, dynamic informers for arbitrary user XR types must stay ergonomic without macro bloat.
 - **Yellow (benefits):** Any Autumn app gains zero-DB Crossplane v2 state reads, verified reconciliation safety, tested XRD generation, and clean offline testing via `MemoryCrossplaneApi` with one `.plugin(CrossplanePlugin::new())` call.
-- **Green (ideas):** Keep the `CrossplaneApi` trait clean so a future v0.2 crate or feature can add Crossplane v2 Composition Function gRPC (`fn.proto`) handlers on `autumn-plugin-grpc` without changing v0.1 types.
+- **Green (ideas):** Keep the `CrossplaneApi` trait clean so a future v0.2 crate or feature can add Crossplane v2 Composition Function gRPC (`fn.proto`) handlers on `autumn-plugin-grpc` without changing v0.1 types. Expose `CrossplaneResource` as a lightweight seam so sibling plugins (`autumn-plugin-nats`, `autumn-plugin-clickhouse`, `autumn-plugin-aletheiadb`, `autumn-plugin-otel`, `autumn-harvest`, etc.) can later opt in behind a `crossplane` Cargo feature to emit their own structural v2 XRDs and minimal RBAC (see ADR 0004).
 - **Blue (process):** Spec pure policy rules in `verus/policy.rs` first. Write failing contract and unit tests. Implement modules in order (`policy`, `error`, `config`, `api`, `store`, `reconcile`, `manifest`, `health`, `metrics`, `plugin`). Verify against real `kube-apiserver` (`envtest`) and run up to three review rounds with mutation checks.
 
 ## 7. Design
@@ -112,7 +113,8 @@ Modules:
 - `api` — `CrossplaneApi` trait, `KubeCrossplaneApi` (real `kube::Client`), and public `MemoryCrossplaneApi` (fake with fault injection).
 - `store` — `XrStore<T>`, `XrSnapshot<T>`, and list-watch background task backed by `ArcSwap`.
 - `reconcile` — `Reconciler` trait, leader-gated worker loop, finalizer lifecycle, and `/status` condition patching.
-- `manifest` — Crossplane v2 structural `CompositeResourceDefinition` YAML emitter, drift verifier, and minimal RBAC generator.
+- `manifest` — `CrossplaneResource` trait, Crossplane v2 structural `CompositeResourceDefinition` YAML emitter, drift verifier, and minimal RBAC generator.
+- `presets` (optional Cargo feature) — starter `autumn.foundation/v1alpha1` XRD catalog (`AutumnApp`, `HarvestShardPool`, `AutumnDatabase`, `AutumnStream`).
 - `health`, `metrics` — `CrossplaneHealth` (`HealthIndicator`) and `CrossplaneMetrics` (`MetricsSource`).
 - `plugin` — `CrossplanePlugin` and `CrossplaneRuntime`.
 
@@ -138,3 +140,4 @@ ADRs: `docs/adr/0001` to `0004`.
 - **AC16** Integration tests run against a real `kube-apiserver` + `etcd` via `scripts/envtest.sh` (no containers) covering XRD establishment, XR CRUD, status subresource isolation, finalizer deletion, watch relist, and RBAC denial.
 - **AC17** `cargo fmt`, `cargo clippy --all-targets -- -D warnings` (pedantic + nursery), zero `unwrap`/`expect` in `src/`, `k8s-openapi` build matrix `1.32`..`1.36`, unit + proptest + integration tests pass, line coverage `>= 85%`, and Verus proofs pass in CI.
 - **AC18** `README.md` (with compilable `no_run` doctests and `tests/doc_snippets.rs`), `CLAUDE.md`, ADRs `0001`..`0004`, `docs/ac-evidence.md`, Mermaid diagrams, and runnable examples all follow ASD-STE100.
+- **AC19** Optional `presets` Cargo feature ships four starter `autumn.foundation/v1alpha1` XRDs (`AutumnApp`, `HarvestShardPool`, `AutumnDatabase`, `AutumnStream`) implementing `CrossplaneResource`, all passing structural schema validation and real `kube-apiserver` server-side dry-run.

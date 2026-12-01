@@ -13,7 +13,8 @@ Crossplane v2 plugin for autumn-web 0.11. Style for all docs and comments: ASD-S
 | `src/error.rs` | `CrossplaneError` and scrubbed `class()` strings. |
 | `src/store.rs` | `XrStore<T>`, `XrSnapshot<T>`, and list-watch task (`ArcSwap`). |
 | `src/reconcile.rs` | `Reconciler` trait, leader-gated loop, finalizers, `/status` patching. |
-| `src/manifest.rs` | Structural v2 XRD YAML emitter, drift verifier, minimal RBAC generator. |
+| `src/manifest.rs` | `CrossplaneResource` trait, structural v2 XRD YAML emitter, drift verifier, minimal RBAC generator. |
+| `src/presets/` | Opt-in `presets` feature: starter `autumn.foundation/v1alpha1` XRDs (`AutumnApp`, `HarvestShardPool`, `AutumnDatabase`, `AutumnStream`). |
 | `src/health.rs`, `src/metrics.rs` | Actuator health and Prometheus metrics. |
 | `src/plugin.rs` | `CrossplanePlugin`, `CrossplaneRuntime`. |
 | `tests/` | `policy.rs`, `store.rs`, `reconcile.rs`, `manifest.rs`, `plugin.rs`, `contract.rs` (fake), `apiserver.rs` (real server), `doc_snippets.rs`. `common/contract.rs`: one contract for all `CrossplaneApi`s. |
