@@ -1,0 +1,21 @@
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+doc-valid-idents = [
+  "ArcSwap",
+  "ClusterRole",
+  "ClusterRoleBinding",
+  "CompositeResourceDefinition",
+  "ConfigMap",
+  "CrossplaneApi",
+  "CrossplanePlugin",
+  "CrossplaneRuntime",
+  "KubeCrossplaneApi",
+  "MemoryCrossplaneApi",
+  "OpenAPI",
+  "ProviderConfig",
+  "RoleBinding",
+  "ServiceAccount",
+  "XrSnapshot",
+  "XrStore",
+  "..",
+]
